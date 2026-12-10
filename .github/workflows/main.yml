@@ -1,0 +1,23 @@
+name: Train and test GPT-2
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Train and verify inside Docker
+        run: docker build --progress=plain -t apan5 .
+      - name: Query the running server
+        run: |
+          docker run -d --name qa -p 127.0.0.1:8000:8000 apan5
+          curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://localhost:8000/health
+          curl -fsS http://localhost:8000/metrics | python -m json.tool
+          for route in generate_with_llm generate_with_rl; do
+            curl -fsS http://localhost:8000/$route -H 'Content-Type: application/json' -d '{"start_word":"Why is the sky blue?","length":40}' | python -m json.tool
+          done
